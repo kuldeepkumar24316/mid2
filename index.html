@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>PolyLine Editor - Lab Exercise</title>
+    <style>
+        body { font-family: sans-serif; display: flex; flex-direction: column; align-items: center; background: #f0f0f0; }
+        canvas { border: 2px solid #333; background: white; cursor: crosshair; margin-top: 10px; }
+        .controls { background: #333; color: white; padding: 15px; border-radius: 8px; margin-top: 10px; }
+        kbd { background: #eee; color: #333; padding: 2px 5px; border-radius: 3px; border: 1px solid #999; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h2>PolyLine Editor</h2>
+    <div class="controls">
+        <strong>Commands:</strong> 
+        <kbd>b</kbd> Begin New Line | 
+        <kbd>m</kbd> Move Point | 
+        <kbd>d</kbd> Delete Point | 
+        <kbd>r</kbd> Refresh/Clear | 
+        <kbd>q</kbd> Quit/Reset
+    </div>
+    <p id="status">Mode: Drawing (Click to add points)</p>
+    
+    <canvas id="editorCanvas" width="800" height="500"></canvas>
+
+    <script>
+        const canvas = document.getElementById('editorCanvas');
+        const ctx = canvas.getContext('2d');
+        const statusText = document.getElementById('status');
+
+        let polylines = []; // List of all polylines
+        let currentMode = 'b'; // 'b' = begin/add, 'm' = move, 'd' = delete
+        let isDragging = false;
+        let selectedPoint = null; // { lineIdx, ptIdx }
+
+        // Initialize first polyline
+        polylines.push([]);
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            polylines.forEach((line) => {
+                if (line.length < 1) return;
+                
+                ctx.beginPath();
+                ctx.moveTo(line[0].x, line[0].y);
+                ctx.strokeStyle = "blue";
+                ctx.lineWidth = 2;
+
+                line.forEach((pt, index) => {
+                    ctx.lineTo(pt.x, pt.y);
+                    // Draw point markers
+                    ctx.fillStyle = "red";
+                    ctx.fillRect(pt.x - 3, pt.y - 3, 6, 6);
+                });
+                ctx.stroke();
+            });
+        }
+
+        // Key Listeners
+        window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            if (['b', 'm', 'd', 'r', 'q'].includes(key)) {
+                currentMode = key;
+                if (key === 'b') {
+                    polylines.push([]);
+                    statusText.innerText = "Mode: Begin New Polyline (Click to add)";
+                } else if (key === 'r') {
+                    polylines = [[]];
+                    draw();
+                    statusText.innerText = "Screen Refreshed. Mode: Draw";
+                } else if (key === 'q') {
+                    if(confirm("Quit and Reset?")) location.reload();
+                } else if (key === 'm') {
+                    statusText.innerText = "Mode: Move Point (Click and drag a point)";
+                } else if (key === 'd') {
+                    statusText.innerText = "Mode: Delete Point (Click near a point)";
+                }
+            }
+        });
+
+        // Mouse Logic
+        canvas.addEventListener('mousedown', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
+
+            if (currentMode === 'b') {
+                polylines[polylines.length - 1].push({x, y});
+            } 
+            else if (currentMode === 'm' || currentMode === 'd') {
+                // Find closest point
+                selectedPoint = findClosestPoint(x, y);
+                
+                if (selectedPoint && currentMode === 'd') {
+                    polylines[selectedPoint.lineIdx].splice(selectedPoint.ptIdx, 1);
+                    selectedPoint = null;
+                } else if (selectedPoint && currentMode === 'm') {
+                    isDragging = true;
+                }
+            }
+            draw();
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDragging && selectedPoint) {
+                const rect = canvas.getBoundingClientRect();
+                polylines[selectedPoint.lineIdx][selectedPoint.ptIdx].x = e.clientX - rect.left;
+                polylines[selectedPoint.lineIdx][selectedPoint.ptIdx].y = e.clientY - rect.top;
+                draw();
+            }
+        });
+
+        canvas.addEventListener('mouseup', () => {
+            isDragging = false;
+            selectedPoint = null;
+        });
+
+        function findClosestPoint(x, y) {
+            let closest = null;
+            let minDist = 15; // Threshold for clicking
+
+            polylines.forEach((line, lIdx) => {
+                line.forEach((pt, pIdx) => {
+                    const dist = Math.sqrt((pt.x - x)**2 + (pt.y - y)**2);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        closest = { lineIdx: lIdx, ptIdx: pIdx };
+                    }
+                });
+            });
+            return closest;
+        }
+
+        draw(); // Initial call
+    </script>
+</body>
+</html>
